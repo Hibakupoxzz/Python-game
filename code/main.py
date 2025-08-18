@@ -1,5 +1,7 @@
 from settings import * 
 from sprites import * 
+from groups import AllSprites
+from support import *
 
 class Game:
     def __init__(self):
@@ -10,11 +12,24 @@ class Game:
         self.running = True
 
         # groups 
-        self.all_sprites = pygame.sprite.Group()
+        self.all_sprites = AllSprites()
         self.collision_sprites = pygame.sprite.Group()
 
         # load game
+        self.load_assets()
         self.setup()
+
+    def load_assets(self):
+        # graphics
+        self.player_frames = import_folder('images', 'player')
+        self.bullet_surf = import_image('images', 'gun', 'bullet')
+        self.fire_surf = import_image('images', 'gun', 'fire')
+        self.bee_frames = import_folder('images', 'enemies', 'bee')
+        self.worm_frames = import_folder('images', 'enemies', 'worm')
+
+        # sounds
+        self.audio = audio_importer('audio')
+        # self.audio['music'].play()
 
     def setup(self):
         tmx_map =  load_pygame(join('data', 'maps', 'world.tmx'))
@@ -27,8 +42,10 @@ class Game:
 
         for obj in tmx_map.get_layer_by_name('Entities'):
             if obj.name == 'Player':
-                Player((obj.x, obj.y), self.all_sprites, self.collision_sprites)
+                self.player = Player((obj.x, obj.y), self.all_sprites, self.collision_sprites, self.player_frames)
 
+        Bee(self.bee_frames, (500,600), self.all_sprites)
+        Worm(self.worm_frames, (700,600), self.all_sprites)
 
     def run(self):
         while self.running:
@@ -43,7 +60,7 @@ class Game:
 
             # draw 
             self.display_surface.fill(BG_COLOR)
-            self.all_sprites.draw(self.display_surface)
+            self.all_sprites.draw(self.player.rect.center)
             pygame.display.update()
         
         pygame.quit()
