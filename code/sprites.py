@@ -1,5 +1,5 @@
 from settings import *
-from timer import Timer
+from timer import Timer 
 
 class Sprite(pygame.sprite.Sprite):
     def __init__(self, pos, surf, groups):
@@ -44,17 +44,17 @@ class Player(AnimatedSprite):
         self.on_floor = False
 
         # timer
-        shoot_timer = Timer(500)
+        self.shoot_timer = Timer(1500)
 
     def input(self):
         keys = pygame.key.get_pressed()
-        self.direction.x = int(keys[pygame.K_RIGHT]) - int(keys[pygame.K_LEFT])
+        self.direction.x = int(keys[pygame.K_d]) - int(keys[pygame.K_a])
         if keys[pygame.K_SPACE] and self.on_floor: 
             self.direction.y = -20
 
         if keys[pygame.K_s] and not self.shoot_timer.active:
             print('shoot bullet')
-            self.shoot
+            self.shoot_timer.activate()
 
     def move(self, dt):
         # Horizontal

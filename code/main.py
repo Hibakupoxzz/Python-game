@@ -2,6 +2,7 @@ from settings import *
 from sprites import * 
 from groups import AllSprites
 from support import *
+from timer import timer
 
 class Game:
     def __init__(self):
@@ -18,6 +19,9 @@ class Game:
         # load game
         self.load_assets()
         self.setup()
+        
+        # timers
+        bee_timer = Timer()
 
     def load_assets(self):
         # graphics
