@@ -2,7 +2,8 @@ from settings import *
 from sprites import * 
 from groups import AllSprites
 from support import *
-from timer import timer
+from timer import Timer
+from random import randint
 
 class Game:
     def __init__(self):
@@ -15,15 +16,29 @@ class Game:
         # groups 
         self.all_sprites = AllSprites()
         self.collision_sprites = pygame.sprite.Group()
+        self.bullet_sprites = pygame.sprite.Group()
+        self.enemy_sprites = pygame.sprite.Group()
 
         # load game
         self.load_assets()
         self.setup()
         
         # timers
-        bee_timer = Timer()
-
+        self.bee_timer = Timer(500, func = self.create_bee, autostart = True, repeat = True)
+        
+    def create_bee(self):
+        Bee(self.bee_frames, 
+            pos = ((self.level_width + WINDOW_WIDTH), (randint(0,self.level_height))),
+            groups = (self.all_sprites, self.enemy_sprites),
+            speed = randint(300,500))
+        
+    def create_bullet(self, pos, direction):
+        x = pos[0] + direction * 34 if direction == 1 else pos[0] + direction * 34 - self.bullet_surf.get_width()
+        Bullet(self.bullet_surf, (x, pos[1]), direction, (self.all_sprites, self.bullet_sprites))
+        Fire(self.fire_surf, pos, self.all_sprites, self.player)
+        
     def load_assets(self):
+        
         # graphics
         self.player_frames = import_folder('images', 'player')
         self.bullet_surf = import_image('images', 'gun', 'bullet')
@@ -37,6 +52,8 @@ class Game:
 
     def setup(self):
         tmx_map =  load_pygame(join('data', 'maps', 'world.tmx'))
+        self.level_width = tmx_map.width * TILE_SIZE
+        self.level_height = tmx_map.height * TILE_SIZE
 
         for x, y, image in tmx_map.get_layer_by_name('Main').tiles():
             Sprite((x * TILE_SIZE,y * TILE_SIZE), image, (self.all_sprites, self.collision_sprites))
@@ -46,11 +63,19 @@ class Game:
 
         for obj in tmx_map.get_layer_by_name('Entities'):
             if obj.name == 'Player':
-                self.player = Player((obj.x, obj.y), self.all_sprites, self.collision_sprites, self.player_frames)
+                self.player = Player((obj.x, obj.y), self.all_sprites, self.collision_sprites, self.player_frames, self.create_bullet)
+            if obj.name == 'Worm':  
+                Worm(self.worm_frames, pygame.Rect(obj.x, obj.y, obj.width, obj.height), (self.all_sprites, self.enemy_sprites))
 
-        Bee(self.bee_frames, (500,600), self.all_sprites)
-        Worm(self.worm_frames, (700,600), self.all_sprites)
-
+    def collision(self):
+        # bullets -> enemies
+        for bullet in self.bullet_sprites:
+            sprite_collision = pygame.sprite.spritecollide(bullet, self.enemy_sprites, False, pygame.sprite.collide_mask)
+            if sprite_collision:
+                bullet.kill()
+                for sprite in sprite_collision:
+                    sprite.destroy()
+        
     def run(self):
         while self.running:
             dt = self.clock.tick(FRAMERATE) / 1000 
@@ -60,7 +85,9 @@ class Game:
                     self.running = False 
             
             # update
+            self.bee_timer.update()
             self.all_sprites.update(dt)
+            self.collision( )
 
             # draw 
             self.display_surface.fill(BG_COLOR)

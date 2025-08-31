@@ -1,5 +1,7 @@
 from settings import *
-from timer import Timer 
+from timer import Timer
+from math import sin 
+from random import randint
 
 class Sprite(pygame.sprite.Sprite):
     def __init__(self, pos, surf, groups):
@@ -7,6 +9,45 @@ class Sprite(pygame.sprite.Sprite):
         
         self.image = surf
         self.rect = self.image.get_rect(topleft = pos)
+
+class Bullet(Sprite):
+    def __init__(self, surf, pos, direction, groups):
+        super().__init__(pos, surf, groups)
+        
+        # adjusment
+        self.image = pygame.transform.flip(self.image, direction == -1, False)
+        
+        # movement
+        self.direction = direction
+        self.speed = 850 
+        
+    def update(self, dt):
+        self.rect.x += self.direction * self.speed * dt 
+
+class Fire(Sprite):
+    def __init__(self, surf, pos, groups, player):
+        super().__init__(pos, surf, groups)
+        self.player = player 
+        self.flip = player.flip
+        self.timer = Timer(100, autostart = True, func = self.kill)
+        self.y_offset = pygame.Vector2(0,8)
+        
+        if self.player.flip:
+            self.rect.midright = self.player.rect.midleft + self.y_offset
+            self.image = pygame.transform.flip(self.image, True, False)
+        else:
+            self.rect.midleft = self.player.rect.midright + self.y_offset
+        
+    def update(self, _):
+        self.timer.update()
+        
+        if self.player.flip:
+            self.rect.midright = self.player.rect.midleft + self.y_offset
+        else:
+            self.rect.midleft = self.player.rect.midright + self.y_offset
+            
+        if self.flip != self.player.flip:
+            self.kill
 
 class AnimatedSprite(Sprite):
     def __init__(self, frames, pos, groups):
@@ -17,24 +58,54 @@ class AnimatedSprite(Sprite):
         self.frame_index += self.animation_speed * dt
         self.image = self.frames[int(self.frame_index) % len(self.frames)]
 
-class Bee(AnimatedSprite):
+class Enemy(AnimatedSprite):
     def __init__(self, frames, pos, groups):
         super().__init__(frames, pos, groups)
-
+        
+    def destroy(self):
+        self.kill
+    
     def update(self, dt):
+        self.move(dt)
         self.animate(dt)
+        self.constraint()
 
-class Worm(AnimatedSprite):
-    def __init__(self, frames, pos, groups):
+class Bee(Enemy):
+    def __init__(self, frames, pos, groups, speed):
         super().__init__(frames, pos, groups)
+        self.speed = speed
+        self.amplitude = randint(500,600)
+        self.frequency = randint(300,600)
+        
+    def move(self, dt):
+        self.rect.x -= self.speed * dt
+        self.rect.y += sin(pygame.time.get_ticks() / self.frequency) * self.amplitude * dt
+        
+    def constraint(self):
+        if self.rect.right <= 0:
+            self.kill()
 
-    def update(self, dt):
-        self.animate(dt)
+class Worm(Enemy):
+    def __init__(self, frames, rect, groups):
+        super().__init__(frames, rect.topleft, groups)
+        self.rect.bottomleft = rect.bottomleft
+        self.main_rect = rect
+        self.speed = randint(160,200)
+        self.direction = 1
+        
+    def move(self, dt):
+        self.rect.x += self.direction * self.speed * dt
+    
+    def constraint(self):
+        if not self.main_rect.contains(self.rect):
+            self.direction *= 1  
+            self.frames = [pygame.transform.flip(surf, True, False) for surf in self.frames]
 
 class Player(AnimatedSprite):
-    def __init__(self, pos, groups, collision_sprites, frames):
+    def __init__(self, pos, groups, collision_sprites, frames, create_bullet):
         super().__init__(frames, pos, groups)
         self.flip = True
+        self.create_bullet = create_bullet
 
         # movement & collision
         self.direction = pygame.Vector2()
@@ -44,7 +115,7 @@ class Player(AnimatedSprite):
         self.on_floor = False
 
         # timer
-        self.shoot_timer = Timer(1500)
+        self.shoot_timer = Timer(500)
 
     def input(self):
         keys = pygame.key.get_pressed()
@@ -53,7 +124,7 @@ class Player(AnimatedSprite):
             self.direction.y = -20
 
         if keys[pygame.K_s] and not self.shoot_timer.active:
-            print('shoot bullet')
+            self.create_bullet(self.rect.center, -1 if self.flip else 1)
             self.shoot_timer.activate()
 
     def move(self, dt):
@@ -78,14 +149,11 @@ class Player(AnimatedSprite):
                     self.direction.y = 0
             
     def check_floor(self):
-        # bikin rect tipis tepat di bawah player
         bottom_rect = pygame.Rect(0, 0, self.rect.width, 2)
         bottom_rect.midtop = self.rect.midbottom
 
-        # ambil daftar rect dari collision_sprites
         level_rects = [sprite.rect for sprite in self.collision_sprites]
 
-        # true kalau menyentuh lantai
         self.on_floor = bottom_rect.collidelist(level_rects) != -1
 
     def animate(self, dt):
@@ -106,3 +174,4 @@ class Player(AnimatedSprite):
         self.input()
         self.move(dt)
         self.animate(dt)
+        
